@@ -1,0 +1,69 @@
+resources:
+  jobs:
+    sarathi_pipeline_job:
+      name: sarathi_pipeline_job
+      # The job takes the catalog, the reference date and the event delivery
+      # number as parameters. Notebook tasks pick them up as widget values.
+      # jobRunId passes the run's own id (the {{job.run_id}} dynamic value)
+      # so the DQ task can record it in the audit table.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: reference_date
+          default: "2026-11-30"
+        - name: event_delivery_number
+          default: "1"
+        - name: jobRunId
+          default: "{{job.run_id}}"
+      tasks:
+        - task_key: bronze
+          notebook_task:
+            notebook_path: /Workspace/Users/paldivya0222@gmail.com/TET_Practice_Paper_3/Sarathi_Logistics/sarathi_logistics/src/01_bronze_ingestion
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 900000
+          timeout_seconds: 3600
+        - task_key: silver
+          depends_on:
+            - task_key: bronze
+          notebook_task:
+            notebook_path: /Workspace/Users/paldivya0222@gmail.com/TET_Practice_Paper_3/Sarathi_Logistics/sarathi_logistics/src/02_silver_transformation
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 900000
+          timeout_seconds: 3600
+          disable_auto_optimization: true
+        - task_key: dq_check
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: /Workspace/Users/paldivya0222@gmail.com/TET_Practice_Paper_3/Sarathi_Logistics/sarathi_logistics/src/05_dq_checks
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 900000
+          timeout_seconds: 1800
+          disable_auto_optimization: true
+        - task_key: driver_history
+          depends_on:
+            - task_key: dq_check
+          notebook_task:
+            notebook_path: /Workspace/Users/paldivya0222@gmail.com/TET_Practice_Paper_3/Sarathi_Logistics/sarathi_logistics/src/03_driver_history
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 900000
+          timeout_seconds: 3600
+          disable_auto_optimization: true
+        - task_key: gold
+          depends_on:
+            - task_key: driver_history
+          notebook_task:
+            notebook_path: /Workspace/Users/paldivya0222@gmail.com/TET_Practice_Paper_3/Sarathi_Logistics/sarathi_logistics/src/04_facts_and_dim
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 900000
+          timeout_seconds: 3600
+          disable_auto_optimization: true
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/paldivya0222@gmail.com
